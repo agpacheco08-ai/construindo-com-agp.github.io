@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Voxel Realista 3D — Casas Mobiliadas & Sem Bordas Verdes</title>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #1b2430;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    touch-action: none;
+  }
+  #gameCanvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    outline: none;
+    border: none;
+  }
+  #crosshair {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    width: 18px;
+    height: 18px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 10;
+  }
+  #crosshair::before, #crosshair::after {
+    content: "";
+    position: absolute;
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: 0 0 3px rgba(0, 0, 0, 0.75);
+  }
+  #crosshair::before {
+    left: 8px;
+    top: 0;
+    width: 2px;
+    height: 18px;
+  }
+  #crosshair::after {
+    top: 8px;
+    left: 0;
+    height: 2px;
+    width: 18px;
+  }
+  #hudTop {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 15;
+    gap: 8px;
+  }
+  .hud-pill {
+    background: rgba(18, 24, 33, 0.72);
+    backdrop-filter: blur(6px);
+    color: #f3f6fa;
+    padding: 6px 12px;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 1.35;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    pointer-events: auto;
+  }
+  .hud-btn {
+    background: rgba(28, 37, 51, 0.85);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .hud-btn:active {
+    transform: scale(0.96);
+    background: rgba(65, 90, 125, 0.9);
+  }
+  #hotbar {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 5px;
+    background: rgba(16, 21, 29, 0.78);
+    backdrop-filter: blur(8px);
+    padding: 6px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    z-index: 20;
+    max-width: 96vw;
+    overflow-x: auto;
+  }
+  .slot {
+    min-width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 2px solid transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #eef3f8;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 2px 4px;
+    flex-shrink: 0;
+  }
+  .slot.active {
+    border-color: #ffd166;
+    background: rgba(255, 209, 102, 0.2);
+    transform: translateY(-2px);
+  }
+  .swatch {
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    margin-bottom: 2px;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.35), 0 2px 4px rgba(0,0,0,0.4);
+  }
+  /* Controles mobile */
+  #mobileControls {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 16;
+  }
+  #joystickZone {
+    position: fixed;
+    left: 20px;
+    bottom: 84px;
+    width: 124px;
+    height: 124px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    border: 2px solid rgba(255, 255, 255, 0.22);
+    pointer-events: auto;
+    touch-action: none;
+  }
+  #joystickKnob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 48px;
+    height: 48px;
+    margin-left: -24px;
+    margin-top: -24px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.45);
+    border: 2px solid rgba(255, 255, 255, 0.8);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    pointer-events: none;
+  }
+  #actionPad {
+    position: fixed;
+    right: 18px;
+    bottom: 84px;
+    display: grid;
+    grid-template-columns: repeat(2, 62px);
+    gap: 10px;
+    pointer-events: auto;
+  }
+  .touch-btn {
+    width: 62px;
+    height: 62px;
+    border-radius: 16px;
+    background: rgba(22, 29, 40, 0.78);
+    border: 1.5px solid rgba(255, 255, 255, 0.25);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    touch-action: none;
+  }
+  .touch-btn:active {
+    transform: scale(0.94);
+    background: rgba(70, 110, 160, 0.85);
+  }
+  #helpTip {
+    position: fixed;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 20, 28, 0.75);
+    color: #dce6f2;
+    font-size: 11px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    pointer-events: none;
+    z-index: 14;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+<div id="crosshair"></div>
+
+<div id="hudTop">
+  <div class="hud-pill" id="statusBox">
+    <strong>Vila Realista 3D</strong> • Casas Mobiliadas<br>
+    <span id="posText">X: 0.0 | Y: 0.0 | Z: 0.0</span> • <span id="timeText">Dia</span>
+  </div>
+  <div style="display:flex; gap:6px;">
+    <button class="hud-btn" id="btnDayNight">Ciclo Luz</button>
+    <button class="hud-btn" id="btnReset">Respawn</button>
+  </div>
+</div>
+
+<div id="helpTip">Arraste a tela p/ olhar • WASD / Joystick p/ andar • Espaço / Pular • Quebrar / Colocar</div>
+
+<div id="mobileControls">
+  <div id="joystickZone"><div id="joystickKnob"></div></div>
+  <div id="actionPad">
+    <div class="touch-btn" id="btnJump">PULAR</div>
+    <div class="touch-btn" id="btnPlace">COLOCAR</div>
+    <div class="touch-btn" id="btnBreak">QUEBRAR</div>
+    <div class="touch-btn" id="btnRotate">GIRAR<br>MÓVEL</div>
+  </div>
+</div>
+
+<div id="hotbar"></div>
+
+<script>
+(function() {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // --- Materiais e itens (sem bordas verdes ou contornos artificiais) ---
+  const ITEMS = [
+    { id: 'wood_oak', name: 'Carvalho', kind: 'block', top: '#b98956', side: '#9c6e40', bot: '#7a522c', rough: 0.85 },
+    { id: 'planks', name: 'Tábuas', kind: 'block', top: '#cfa06b', side: '#b88854', bot: '#966b3d', rough: 0.78 },
+    { id: 'brick', name: 'Tijolo', kind: 'block', top: '#b85443', side: '#a64536', bot: '#853427', rough: 0.9 },
+    { id: 'stone', name: 'Pedra', kind: 'block', top: '#9da3ab', side: '#858b94', bot: '#6b717a', rough: 0.88 },
+    { id: 'glass', name: 'Vidro', kind: 'block', top: '#cde8f5', side: '#b5d9eb', bot: '#9ec7dc', transparent: true, rough: 0.12 },
+    { id: 'roof', name: 'Telhado', kind: 'block', top: '#8f3b2e', side: '#782f24', bot: '#5c2219', rough: 0.86 },
+    { id: 'sofa', name: 'Sofá', kind: 'prop', propType: 'sofa', color: '#4d6b8a', accent: '#374e66' },
+    { id: 'table', name: 'Mesa', kind: 'prop', propType: 'table', color: '#8c5832', accent: '#693f21' },
+    { id: 'bed', name: 'Cama', kind: 'prop', propType: 'bed', color: '#d97866', accent: '#ece8df' },
+    { id: 'shelf', name: 'Estante', kind: 'prop', propType: 'shelf', color: '#7a4b2a', accent: '#58341b' },
+    { id: 'lamp', name: 'Abajur', kind: 'prop', propType: 'lamp', color: '#f4c96b', accent: '#495867' }
+  ];
+
+  let selectedSlot = 6; // Começa com Sofá selecionado para facilitar testar móveis
+  let propRotation = 0; // 0, 1, 2, 3 (x 90 graus)
+
+  // Construção da hotbar
+  const hotbarEl = document.getElementById('hotbar');
+  ITEMS.forEach((item, idx) => {
+    const slot = document.createElement('div');
+    slot.className = 'slot' + (idx === selectedSlot ? ' active' : '');
+    const sw = document.createElement('div');
+    sw.className = 'swatch';
+    sw.style.background = item.top || item.color;
+    const lbl = document.createElement('span');
+    lbl.textContent = item.name;
+    slot.appendChild(sw);
+    slot.appendChild(lbl);
+    slot.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setSelectedSlot(idx);
+    });
+    hotbarEl.appendChild(slot);
+  });
+
+  function setSelectedSlot(idx) {
+    selectedSlot = (idx + ITEMS.length) % ITEMS.length;
+    document.querySelectorAll('.slot').forEach((el, i) => {
+      el.classList.toggle('active', i === selectedSlot);
+    });
+  }
+
+  // --- Mundo Voxel + Móveis Realistas ---
+  const WORLD_X = 36;
+  const WORLD_Z = 36;
+  const WORLD_Y = 14;
+  // blocks[x][y][z] => block object or null
+  const blocks = Array.from({ length: WORLD_X }, () =>
+    Array.from({ length: WORLD_Y }, () => Array(WORLD_Z).fill(null))
+  );
+  // Móveis/objetos detalhados: { id, type, x, y, z, rot, color, accent }
+  let furniture = [];
+
+  function inBounds(x, y, z) {
+    return x >= 0 && x < WORLD_X && y >= 0 && y < WORLD_Y && z >= 0 && z < WORLD_Z;
+  }
+
+  function setBlock(x, y, z, typeId) {
+    if (!inBounds(x, y, z)) return;
+    if (!typeId) {
+      blocks[x][y][z] = null;
+      return;
+    }
+    const def = ITEMS.find(i => i.id === typeId);
+    blocks[x][y][z] = {
+      id: typeId,
+      top: def.top,
+      side: def.side,
+      bot: def.bot,
+      transparent: !!def.transparent,
+      rough: def.rough ?? 0.8
+    };
+  }
+
+  function getBlock(x, y, z) {
+    if (!inBounds(x, y, z)) return null;
+    return blocks[x][y][z];
+  }
+
+  // Hash determinístico para textura procedural realista
+  function hash2(x, y, s = 0) {
+    let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041);
+    n = (n ^ (n >>> 13)) >>> 0;
+    n = Math.imul(n, 1274126177) >>> 0;
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  }
+
+  function generateRealisticVillage() {
+    // Limpa mundo e móveis
+    for (let x = 0; x < WORLD_X; x++) {
+      for (let y = 0; y < WORLD_Y; y++) {
+        for (let z = 0; z < WORLD_Z; z++) {
+          blocks[x][y][z] = null;
+        }
+      }
+    }
+    furniture = [];
+
+    // Terreno natural: solo argiloso/grama suave, caminho de pedra e calçadas
+    for (let x = 0; x < WORLD_X; x++) {
+      for (let z = 0; z < WORLD_Z; z++) {
+        const undulation = Math.round(Math.sin(x * 0.16) * 0.8 + Math.cos(z * 0.16) * 0.8);
+        const groundY = Math.max(2, Math.min(4, 3 + undulation));
+        for (let y = 0; y <= groundY; y++) {
+          if (y === 0) setBlock(x, y, z, 'stone');
+          else if (y < groundY) setBlock(x, y, z, 'wood_oak'); // subsolo firme
+          else setBlock(x, y, z, 'planks'); // base natural quente sem bordas verdes extras
+        }
+        // Rua central e calçadas em pedra
+        if (z === 17 || z === 18) {
+          setBlock(x, groundY, z, 'stone');
+        } else if (x === 17 || x === 18) {
+          setBlock(x, groundY, z, 'stone');
+        }
+      }
+    }
+
+    // Função auxiliar para construir uma casa mobiliada realista
+    function buildFurnishedHouse(hx, hz, w, d, h, style) {
+      const floorY = 3;
+      // Piso de madeira
+      for (let x = hx; x < hx + w; x++) {
+        for (let z = hz; z < hz + d; z++) {
+          setBlock(x, floorY, z, 'planks');
+        }
+      }
+      // Paredes com janelas de vidro e porta aberta na frente (z = hz + d - 1)
+      const doorX = hx + Math.floor(w / 2);
+      for (let y = floorY + 1; y <= floorY + h; y++) {
+        for (let x = hx; x < hx + w; x++) {
+          for (let z = hz; z < hz + d; z++) {
+            const isEdgeX = (x === hx || x === hx + w - 1);
+            const isEdgeZ = (z === hz || z === hz + d - 1);
+            if (!isEdgeX && !isEdgeZ) continue;
+
+            // Porta na parede frontal
+            if (z === hz + d - 1 && x === doorX && y <= floorY + 2) continue;
+
+            // Janelas nas paredes laterais e traseira
+            const isWindowHeight = (y === floorY + 2);
+            const isWindowPosX = (x === hx + 2 || x === hx + w - 3);
+            const isWindowPosZ = (z === hz + 2 || z === hz + d - 3);
+            if (isWindowHeight && ((isEdgeX && isWindowPosZ) || (isEdgeZ && isWindowPosX))) {
+              setBlock(x, y, z, 'glass');
+              continue;
+            }
+
+            setBlock(x, y, z, style.wall);
+          }
+        }
+      }
+
+      // Telhado inclinado em degraus
+      const roofBaseY = floorY + h + 1;
+      for (let layer = 0; layer < 3; layer++) {
+        const minX = hx - 1 + layer;
+        const maxX = hx + w - layer;
+        const minZ = hz - 1 + layer;
+        const maxZ = hz + d - layer;
+        for (let x = minX; x < maxX; x++) {
+          for (let z = minZ; z < maxZ; z++) {
+            if (layer === 2) {
+              setBlock(x, roofBaseY + layer, z, 'planks');
+            } else if (x === minX || x === maxX - 1 || z === minZ || z === maxZ - 1) {
+              setBlock(x, roofBaseY + layer, z, 'roof');
+            }
+          }
+        }
+      }
+
+      // Móveis internos bem posicionados (sem bloquear a porta)
+      const roomY = floorY + 1;
+      // Sala: Sofá e Mesa de centro
+      if (w >= 7 && d >= 7) {
+        furniture.push({
+          type: 'sofa',
+          x: hx + 1.5,
+          y: roomY,
+          z: hz + 1.6,
+          rot: 0,
+          color: style.sofaColor,
+          accent: style.sofaAccent
+        });
+        furniture.push({
+          type: 'table',
+          x: hx + 2.2,
+          y: roomY,
+          z: hz + 3.2,
+          rot: 0,
+          color: '#8c5832',
+          accent: '#633c20'
+        });
+        // Abajur no canto
+        furniture.push({
+          type: 'lamp',
+          x: hx + w - 1.6,
+          y: roomY,
+          z: hz + 1.6,
+          rot: 0,
+          color: '#ffd166',
+          accent: '#3d4c5c'
+        });
+        // Estante na lateral
+        furniture.push({
+          type: 'shelf',
+          x: hx + w - 1.5,
+          y: roomY,
+          z: hz + 3.8,
+          rot: 1,
+          color: '#734626',
+          accent: '#523018'
+        });
+      }
+    }
+
+    // Casa 1 (Noroeste - Tijolo)
+    buildFurnishedHouse(4, 5, 8, 8, 3, {
+      wall: 'brick',
+      sofaColor: '#486b8a',
+      sofaAccent: '#334d66'
+    });
+
+    // Casa 2 (Nordeste - Pedra & Madeira)
+    buildFurnishedHouse(21, 5, 8, 8, 3, {
+      wall: 'stone',
+      sofaColor: '#7a5846',
+      sofaAccent: '#573d30'
+    });
+
+    // Casa 3 (Sudoeste - Aconchegante)
+    buildFurnishedHouse(5, 21, 8, 8, 3, {
+      wall: 'brick',
+      sofaColor: '#526e64',
+      sofaAccent: '#384d46'
+    });
+
+    // Praça central com bancos de madeira e mesas
+    furniture.push({ type: 'table', x: 15.5, y: 4, z: 15.5, rot: 0, color: '#8c5832', accent: '#633c20' });
+    furniture.push({ type: 'sofa', x: 14.3, y: 4, z: 15.5, rot: 1, color: '#7a5846', accent: '#573d30' });
+    furniture.push({ type: 'lamp', x: 16.8, y: 4, z: 14.5, rot: 0, color: '#ffd166', accent: '#3d4c5c' });
+  }
+
+  generateRealisticVillage();
+
+  // --- Jogador e Física ---
+  const player = {
+    x: 16.5,
+    y: 4.0,
+    z: 19.5,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    yaw: 0,
+    pitch: -0.08,
+    radius: 0.34,
+    height: 1.72,
+    onGround: false
+  };
+
+  function respawnPlayer() {
+    player.x = 16.5;
+    player.y = 4.5;
+    player.z = 19.5;
+    player.vx = 0;
+    player.vy = 0;
+    player.vz = 0;
+    player.yaw = 0;
+    player.pitch = -0.08;
+  }
+
+  function isSolidAt(px, py, pz, r = player.radius, h = player.height) {
+    const minX = Math.floor(px - r);
+    const maxX = Math.floor(px + r);
+    const minY = Math.floor(py);
+    const maxY = Math.floor(py + h - 0.05);
+    const minZ = Math.floor(pz - r);
+    const maxZ = Math.floor(pz + r);
+
+    for (let x = minX; x <= maxX; x++) {
+      for (let y = minY; y <= maxY; y++) {
+        for (let z = minZ; z <= maxZ; z++) {
+          const b = getBlock(x, y, z);
+          if (b && !b.transparent) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // --- Entradas (Teclado + Touch/Arraste) ---
+  const keys = {};
+  window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (e.code === 'KeyR') {
+      propRotation = (propRotation + 1) % 4;
+    } else if (e.code.startsWith('Digit')) {
+      const num = parseInt(e.code.replace('Digit', ''), 10);
+      if (num >= 1 && num <= 9) setSelectedSlot(num - 1);
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+  });
+
+  // Joystick virtual
+  const joyZone = document.getElementById('joystickZone');
+  const joyKnob = document.getElementById('joystickKnob');
+  let joyTouchId = null;
+  let joyVec = { x: 0, y: 0 };
+
+  function updateJoystick(clientX, clientY) {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.38;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    joyVec.x = dx / maxR;
+    joyVec.y = dy / maxR;
+  }
+
+  function resetJoystick() {
+    joyTouchId = null;
+    joyVec.x = 0;
+    joyVec.y = 0;
+    joyKnob.style.transform = 'translate(0px, 0px)';
+  }
+
+  joyZone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    joyTouchId = t.identifier;
+    updateJoystick(t.clientX, t.clientY);
+  }, { passive: false });
+
+  joyZone.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) {
+        updateJoystick(t.clientX, t.clientY);
+      }
+    }
+  }, { passive: false });
+
+  joyZone.addEventListener('touchend', (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) resetJoystick();
+    }
+  });
+  joyZone.addEventListener('touchcancel', resetJoystick);
+
+  // Arrastar tela para olhar (mouse e touch fora dos botões)
+  let lookActive = false;
+  let lookPointerId = null;
+  let lastLookX = 0;
+  let lastLookY = 0;
+  let dragMoved = false;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+    lookActive = true;
+    lookPointerId = e.pointerId;
+    lastLookX = e.clientX;
+    lastLookY = e.clientY;
+    dragMoved = false;
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!lookActive || e.pointerId !== lookPointerId) return;
+    const dx = e.clientX - lastLookX;
+    const dy = e.clientY - lastLookY;
+    if (Math.hypot(dx, dy) > 4) dragMoved = true;
+    lastLookX = e.clientX;
+    lastLookY = e.clientY;
+    player.yaw += dx * 0.0052;
+    player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch - dy * 0.0048));
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    if (!lookActive || e.pointerId !== lookPointerId) return;
+    const wasTap = !dragMoved;
+    lookActive = false;
+    lookPointerId = null;
+    if (wasTap && e.pointerType === 'mouse') {
+      // Clique rápido com mouse quebra bloco
+      breakTarget();
+    }
+  });
+
+  canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    placeTarget();
+  });
+
+  // Botões de ação
+  document.getElementById('btnJump').addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    if (player.onGround) {
+      player.vy = 7.4;
+      player.onGround = false;
+    }
+  });
+
+  document.getElementById('btnBreak').addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    breakTarget();
+  });
+
+  document.getElementById('btnPlace').addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    placeTarget();
+  });
+
+  document.getElementById('btnRotate').addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    propRotation = (propRotation + 1) % 4;
+  });
+
+  let isNight = false;
+  document.getElementById('btnDayNight').addEventListener('click', (e) => {
+    e.stopPropagation();
+    isNight = !isNight;
+    document.getElementById('timeText').textContent = isNight ? 'Entardecer/Luz' : 'Dia Claro';
+  });
+
+  document.getElementById('btnReset').addEventListener('click', (e) => {
+    e.stopPropagation();
+    respawnPlayer();
+  });
+
+  // --- Raycast para mirar blocos e móveis ---
+  function getForwardVector() {
+    const cp = Math.cos(player.pitch);
+    return {
+      x: Math.sin(player.yaw) * cp,
+      y: Math.sin(player.pitch),
+      z: Math.cos(player.yaw) * cp
+    };
+  }
+
+  function raycastWorld(maxDist = 6.5) {
+    const eyeX = player.x;
+    const eyeY = player.y + player.height * 0.9;
+    const eyeZ = player.z;
+    const dir = getForwardVector();
+    const step = 0.06;
+
+    let prevBx = null, prevBy = null, prevBz = null;
+
+    for (let d = 0.2; d <= maxDist; d += step) {
+      const rx = eyeX + dir.x * d;
+      const ry = eyeY + dir.y * d;
+      const rz = eyeZ + dir.z * d;
+
+      // Checa móveis próximos
+      for (let i = 0; i < furniture.length; i++) {
+        const f = furniture[i];
+        if (Math.abs(rx - f.x) < 0.55 && Math.abs(rz - f.z) < 0.55 && ry >= f.y && ry <= f.y + 1.15) {
+          return { kind: 'furniture', index: i, prop: f, hitPos: { x: rx, y: ry, z: rz } };
+        }
+      }
+
+      const bx = Math.floor(rx);
+      const by = Math.floor(ry);
+      const bz = Math.floor(rz);
+      const b = getBlock(bx, by, bz);
+      if (b) {
+        return {
+          kind: 'block',
+          bx, by, bz,
+          prev: (prevBx !== null) ? { x: prevBx, y: prevBy, z: prevBz } : null
+        };
+      }
+      prevBx = bx; prevBy = by; prevBz = bz;
+    }
+    return null;
+  }
+
+  function breakTarget() {
+    const hit = raycastWorld(6.5);
+    if (!hit) return;
+    if (hit.kind === 'furniture') {
+      furniture.splice(hit.index, 1);
+    } else if (hit.kind === 'block') {
+      if (hit.by > 0) {
+        setBlock(hit.bx, hit.by, hit.bz, null);
+      }
+    }
+  }
+
+  function placeTarget() {
+    const item = ITEMS[selectedSlot];
+    if (!item) return;
+    const hit = raycastWorld(6.5);
+
+    if (item.kind === 'prop') {
+      let px, py, pz;
+      if (hit && hit.kind === 'block' && hit.prev) {
+        px = hit.prev.x + 0.5;
+        py = hit.prev.y;
+        pz = hit.prev.z + 0.5;
+      } else {
+        const dir = getForwardVector();
+        px = player.x + dir.x * 1.6;
+        py = Math.floor(player.y);
+        pz = player.z + dir.z * 1.6;
+      }
+      furniture.push({
+        type: item.propType,
+        x: px,
+        y: py,
+        z: pz,
+        rot: propRotation,
+        color: item.color,
+        accent: item.accent
+      });
+      return;
+    }
+
+    if (hit && hit.kind === 'block' && hit.prev) {
+      const { x, y, z } = hit.prev;
+      if (!inBounds(x, y, z)) return;
+      // Evita prender o jogador dentro do bloco colocado
+      const overlapPlayer =
+        player.x + player.radius > x &&
+        player.x - player.radius < x + 1 &&
+        player.z + player.radius > z &&
+        player.z - player.radius < z + 1 &&
+        player.y + player.height > y &&
+        player.y < y + 1;
+      if (!overlapPlayer) {
+        setBlock(x, y, z, item.id);
+      }
+    }
+  }
+
+  // --- Projeção 3D e Renderização Realista (sem bordas verdes) ---
+  let width = 0, height = 0, fov = 560;
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = canvas.clientWidth || window.innerWidth;
+    height = canvas.clientHeight || window.innerHeight;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fov = Math.min(width, height) * 0.85;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function worldToCamera(wx, wy, wz) {
+    const eyeX = player.x;
+    const eyeY = player.y + player.height * 0.9;
+    const eyeZ = player.z;
+
+    let dx = wx - eyeX;
+    let dy = wy - eyeY;
+    let dz = wz - eyeZ;
+
+    // Rotação horizontal (yaw)
+    const cosY = Math.cos(-player.yaw);
+    const sinY = Math.sin(-player.yaw);
+    const rx = dx * cosY - dz * sinY;
+    const rz = dx * sinY + dz * cosY;
+
+    // Rotação vertical (pitch)
+    const cosP = Math.cos(-player.pitch);
+    const sinP = Math.sin(-player.pitch);
+    const ry = dy * cosP - rz * sinP;
+    const finalZ = dy * sinP + rz * cosP;
+
+    return { x: rx, y: ry, z: finalZ };
+  }
+
+  function projectCam(cx, cy, cz) {
+    if (cz <= 0.08) return null;
+    const scale = fov / cz;
+    return {
+      sx: width * 0.5 + cx * scale,
+      sy: height * 0.5 - cy * scale,
+      z: cz,
+      scale
+    };
+  }
+
+  function hexToRgb(hex) {
+    const clean = hex.replace('#', '');
+    const num = parseInt(clean, 16);
+    return {
+      r: (num >> 16) & 255,
+      g: (num >> 8) & 255,
+      b: num & 255
+    };
+  }
+
+  function shadeColor(hex, factor) {
+    const { r, g, b } = hexToRgb(hex);
+    const nr = Math.max(0, Math.min(255, Math.round(r * factor)));
+    const ng = Math.max(0, Math.min(255, Math.round(g * factor)));
+    const nb = Math.max(0, Math.min(255, Math.round(b * factor)));
+    return `rgb(${nr},${ng},${nb})`;
+  }
+
+  // Desenha uma caixa 3D genérica (usada para blocos e partes realistas de móveis)
+  function drawBox3D(x0, y0, z0, x1, y1, z1, colors, alpha = 1) {
+    const corners = [
+      [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], // 0..3 frente (-Z)
+      [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]  // 4..7 trás (+Z)
+    ];
+
+    const camPts = corners.map(([x, y, z]) => worldToCamera(x, y, z));
+    // Descarta se todos os vértices estão atrás da câmera
+    if (camPts.every(p => p.z <= 0.08)) return;
+
+    const projPts = camPts.map(p => projectCam(p.x, p.y, p.z));
+
+    const faces = [
+      { idx: [0, 3, 2, 1], normal: [0, 0, -1], col: colors.front || colors.side, shade: 0.86 },
+      { idx: [5, 6, 7, 4], normal: [0, 0, 1],  col: colors.back  || colors.side, shade: 0.78 },
+      { idx: [4, 7, 3, 0], normal: [-1, 0, 0], col: colors.left  || colors.side, shade: 0.82 },
+      { idx: [1, 2, 6, 5], normal: [1, 0, 0],  col: colors.right || colors.side, shade: 0.92 },
+      { idx: [3, 7, 6, 2], normal: [0, 1, 0],  col: colors.top,                  shade: 1.05 },
+      { idx: [4, 0, 1, 5], normal: [0, -1, 0], col: colors.bot || colors.side,   shade: 0.62 }
+    ];
+
+    const lightFactor = isNight ? 0.62 : 1.0;
+
+    for (const f of faces) {
+      // Backface culling em espaço de câmera
+      const a = camPts[f.idx[0]];
+      const b = camPts[f.idx[1]];
+      const c = camPts[f.idx[2]];
+      const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z;
+      const vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
+      const nx = uy * vz - uz * vy;
+      const ny = uz * vx - ux * vz;
+      const nz = ux * vy - uy * vx;
+      const dot = nx * a.x + ny * a.y + nz * a.z;
+      if (dot >= 0) continue;
+
+      const pts2d = f.idx.map(i => projPts[i]);
+      if (pts2d.some(p => !p)) continue;
+
+      // Distância média para oclusão atmosférica suave
+      const avgZ = f.idx.reduce((acc, i) => acc + camPts[i].z, 0) / 4;
+      const fogMix = Math.max(0, Math.min(0.65, (avgZ - 14) / 28));
+
+      const baseCol = shadeColor(f.col, f.shade * lightFactor);
+      const { r, g, b: bl } = {
+        r: parseInt(baseCol.match(/\d+/g)[0], 10),
+        g: parseInt(baseCol.match(/\d+/g)[1], 10),
+        b: parseInt(baseCol.match(/\d+/g)[2], 10)
+      };
+
+      const skyR = isNight ? 32 : 158;
+      const skyG = isNight ? 44 : 196;
+      const skyB = isNight ? 66 : 232;
+
+      const fr = Math.round(r * (1 - fogMix) + skyR * fogMix);
+      const fg = Math.round(g * (1 - fogMix) + skyG * fogMix);
+      const fb = Math.round(b * (1 - fogMix) + skyB * fogMix);
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = `rgb(${fr},${fg},${fb})`;
+      ctx.beginPath();
+      ctx.moveTo(pts2d[0].sx, pts2d[0].sy);
+      for (let k = 1; k < pts2d.length; k++) {
+        ctx.lineTo(pts2d[k].sx, pts2d[k].sy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      // Sem stroke externo! Preenchimento puro e limpo.
+      ctx.restore();
+    }
+  }
+
+  // Renderiza um móvel composto por múltiplas partes 3D detalhadas
+  function renderFurnitureItem(prop) {
+    const cx = prop.x;
+    const cy = prop.y;
+    const cz = prop.z;
+    const rot = prop.rot || 0;
+
+    function rotOffset(lx, lz) {
+      if (rot === 0) return [lx, lz];
+      if (rot === 1) return [-lz, lx];
+      if (rot === 2) return [-lx, -lz];
+      return [lz, -lx];
+    }
+
+    function addPart(lx0, ly0, lz0, lx1, ly1, lz1, col, topCol = null) {
+      const pA = rotOffset(lx0, lz0);
+      const pB = rotOffset(lx1, lz1);
+      const x0 = cx + Math.min(pA[0], pB[0]);
+      const x1 = cx + Math.max(pA[0], pB[0]);
+      const z0 = cz + Math.min(pA[1], pB[1]);
+      const z1 = cz + Math.max(pA[1], pB[1]);
+      drawBox3D(x0, cy + ly0, z0, x1, cy + ly1, z1, {
+        side: col,
+        top: topCol || shadeColor(col, 1.12),
+        bot: shadeColor(col, 0.7)
+      });
+    }
+
+    if (prop.type === 'sofa') {
+      // Assento estofado
+      addPart(-0.46, 0.14, -0.34, 0.46, 0.42, 0.34, prop.color);
+      // Encosto alto
+      addPart(-0.46, 0.42, -0.34, 0.46, 0.76, -0.14, prop.accent);
+      // Braços laterais
+      addPart(-0.46, 0.36, -0.34, -0.30, 0.56, 0.34, prop.accent);
+      addPart(0.30, 0.36, -0.34, 0.46, 0.56, 0.34, prop.accent);
+      // 4 pés em madeira
+      addPart(-0.40, 0.0, -0.28, -0.30, 0.14, -0.18, '#5a3821');
+      addPart(0.30, 0.0, -0.28, 0.40, 0.14, -0.18, '#5a3821');
+      addPart(-0.40, 0.0, 0.18, -0.30, 0.14, 0.28, '#5a3821');
+      addPart(0.30, 0.0, 0.18, 0.40, 0.14, 0.28, '#5a3821');
+    } else if (prop.type === 'table') {
+      // Tampo de madeira
+      addPart(-0.48, 0.56, -0.36, 0.48, 0.66, 0.36, prop.color);
+      // 4 pernas
+      addPart(-0.40, 0.0, -0.28, -0.30, 0.56, -0.18, prop.accent);
+      addPart(0.30, 0.0, -0.28, 0.40, 0.56, -0.18, prop.accent);
+      addPart(-0.40, 0.0, 0.18, -0.30, 0.56, 0.28, prop.accent);
+      addPart(0.30, 0.0, 0.18, 0.40, 0.56, 0.28, prop.accent);
+    } else if (prop.type === 'bed') {
+      // Estrutura e colchão
+      addPart(-0.44, 0.0, -0.48, 0.44, 0.24, 0.48, '#6e4426');
+      addPart(-0.38, 0.24, -0.42, 0.38, 0.44, 0.42, prop.color);
+      // Travesseiro claro
+      addPart(-0.28, 0.44, -0.38, 0.28, 0.54, -0.14, prop.accent);
+      // Cabeceira
+      addPart(-0.44, 0.24, -0.48, 0.44, 0.78, -0.38, '#57341b');
+    } else if (prop.type === 'shelf') {
+      // Laterais e prateleiras
+      addPart(-0.42, 0.0, -0.20, -0.34, 1.15, 0.20, prop.color);
+      addPart(0.34, 0.0, -0.20, 0.42, 1.15, 0.20, prop.color);
+      addPart(-0.42, 0.05, -0.20, 0.42, 0.13, 0.20, prop.accent);
+      addPart(-0.42, 0.55, -0.20, 0.42, 0.62, 0.20, prop.accent);
+      addPart(-0.42, 1.07, -0.20, 0.42, 1.15, 0.20, prop.accent);
+      // Livros coloridos na estante
+      addPart(-0.24, 0.13, -0.12, -0.12, 0.38, 0.12, '#c94a38');
+      addPart(-0.10, 0.13, -0.12, 0.04, 0.34, 0.12, '#3d78a8');
+      addPart(0.08, 0.62, -0.12, 0.24, 0.86, 0.12, '#d49b35');
+    } else if (prop.type === 'lamp') {
+      // Base, haste e cúpula iluminada
+      addPart(-0.18, 0.0, -0.18, 0.18, 0.10, 0.18, prop.accent);
+      addPart(-0.05, 0.10, -0.05, 0.05, 0.58, 0.05, prop.accent);
+      addPart(-0.24, 0.56, -0.24, 0.24, 0.88, 0.24, prop.color, '#fff1b8');
+    }
+  }
+
+  // --- Loop Principal ---
+  let lastTime = performance.now();
+
+  function update(dt) {
+    // Movimento horizontal (teclado + joystick)
+    let moveForward = 0;
+    let moveRight = 0;
+    if (keys['KeyW'] || keys['ArrowUp']) moveForward += 1;
+    if (keys['KeyS'] || keys['ArrowDown']) moveForward -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) moveRight += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) moveRight -= 1;
+
+    moveForward -= joyVec.y;
+    moveRight += joyVec.x;
+
+    const len = Math.hypot(moveForward, moveRight);
+    if (len > 1) {
+      moveForward /= len;
+      moveRight /= len;
+    }
+
+    if (keys['Space'] && player.onGround) {
+      player.vy = 7.4;
+      player.onGround = false;
+    }
+
+    const fwdX = Math.sin(player.yaw);
+    const fwdZ = Math.cos(player.yaw);
+    const rightX = Math.cos(player.yaw);
+    const rightZ = -Math.sin(player.yaw);
+
+    const speed = 5.4;
+    player.vx = (fwdX * moveForward + rightX * moveRight) * speed;
+    player.vz = (fwdZ * moveForward + rightZ * moveRight) * speed;
+
+    // Gravidade
+    player.vy -= 18.5 * dt;
+
+    // Colisão eixo X
+    const nextX = player.x + player.vx * dt;
+    if (!isSolidAt(nextX, player.y + 0.05, player.z)) {
+      player.x = Math.max(1.2, Math.min(WORLD_X - 1.2, nextX));
+    }
+
+    // Colisão eixo Z
+    const nextZ = player.z + player.vz * dt;
+    if (!isSolidAt(player.x, player.y + 0.05, nextZ)) {
+      player.z = Math.max(1.2, Math.min(WORLD_Z - 1.2, nextZ));
+    }
+
+    // Colisão eixo Y
+    const nextY = player.y + player.vy * dt;
+    if (player.vy <= 0) {
+      if (isSolidAt(player.x, nextY, player.z)) {
+        player.y = Math.floor(nextY) + 1;
+        player.vy = 0;
+        player.onGround = true;
+      } else {
+        player.y = nextY;
+        player.onGround = false;
+      }
+    } else {
+      if (isSolidAt(player.x, nextY + player.height, player.z)) {
+        player.vy = 0;
+      } else {
+        player.y = nextY;
+        player.onGround = false;
+      }
+    }
+
+    if (player.y < -5) respawnPlayer();
+
+    document.getElementById('posText').textContent =
+      `X: ${player.x.toFixed(1)} | Y: ${player.y.toFixed(1)} | Z: ${player.z.toFixed(1)}`;
+  }
+
+  function render() {
+    // Céu realista
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+    if (isNight) {
+      skyGrad.addColorStop(0, '#131b2b');
+      skyGrad.addColorStop(0.55, '#253652');
+      skyGrad.addColorStop(1, '#36455c');
+    } else {
+      skyGrad.addColorStop(0, '#4f8fd1');
+      skyGrad.addColorStop(0.55, '#9ec8ed');
+      skyGrad.addColorStop(1, '#d8e8f5');
+    }
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Chão distante abaixo do horizonte
+    ctx.fillStyle = isNight ? '#262b33' : '#8a7968';
+    ctx.fillRect(0, height * 0.5, width, height * 0.5);
+
+    // Coleta blocos visíveis dentro do raio de visão
+    const renderDist = 17;
+    const minX = Math.max(0, Math.floor(player.x - renderDist));
+    const maxX = Math.min(WORLD_X - 1, Math.floor(player.x + renderDist));
+    const minY = Math.max(0, Math.floor(player.y - 6));
+    const maxY = Math.min(WORLD_Y - 1, Math.floor(player.y + 8));
+    const minZ = Math.max(0, Math.floor(player.z - renderDist));
+    const maxZ = Math.min(WORLD_Z - 1, Math.floor(player.z + renderDist));
+
+    const drawList = [];
+
+    for (let x = minX; x <= maxX; x++) {
+      for (let y = minY; y <= maxY; y++) {
+        for (let z = minZ; z <= maxZ; z++) {
+          const b = blocks[x][y][z];
+          if (!b) continue;
+
+          // Só adiciona se tiver pelo menos uma face exposta
+          const exposed =
+            !getBlock(x + 1, y, z) || getBlock(x + 1, y, z).transparent ||
+            !getBlock(x - 1, y, z) || getBlock(x - 1, y, z).transparent ||
+            !getBlock(x, y + 1, z) || getBlock(x, y + 1, z).transparent ||
+            !getBlock(x, y - 1, z) || getBlock(x, y - 1, z).transparent ||
+            !getBlock(x, y, z + 1) || getBlock(x, y, z + 1).transparent ||
+            !getBlock(x, y, z - 1) || getBlock(x, y, z - 1).transparent;
+
+          if (!exposed) continue;
+
+          const cx = x + 0.5;
+          const cy = y + 0.5;
+          const cz = z + 0.5;
+          const cam = worldToCamera(cx, cy, cz);
+          if (cam.z <= -0.5) continue;
+          const distSq = cam.x * cam.x + cam.y * cam.y + cam.z * cam.z;
+          drawList.push({ kind: 'block', x, y, z, b, distSq });
+        }
+      }
+    }
+
+    for (const prop of furniture) {
+      const cam = worldToCamera(prop.x, prop.y + 0.45, prop.z);
+      if (cam.z <= -0.5) continue;
+      const distSq = cam.x * cam.x + cam.y * cam.y + cam.z * cam.z;
+      drawList.push({ kind: 'prop', prop, distSq });
+    }
+
+    // Ordena do mais distante para o mais próximo (painter's algorithm)
+    drawList.sort((a, b) => b.distSq - a.distSq);
+
+    for (const item of drawList) {
+      if (item.kind === 'block') {
+        const { x, y, z, b } = item;
+        drawBox3D(
+          x, y, z, x + 1, y + 1, z + 1,
+          { top: b.top, side: b.side, bot: b.bot },
+          b.transparent ? 0.55 : 1.0
+        );
+      } else {
+        renderFurnitureItem(item.prop);
+      }
+    }
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
