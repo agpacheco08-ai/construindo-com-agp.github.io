@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal das Vilas — Mapa & Jornada</title>
+  <style>
+    :root {
+      --bg: #eef2ec;
+      --surface: #ffffff;
+      --primary: #2d5a27;
+      --primary-hover: #21441c;
+      --accent: #b45309;
+      --accent-hover: #92400e;
+      --locked: #9ca3af;
+      --path-locked: #cbd5e1;
+      --path-unlocked: #d97706;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      background-color: var(--primary);
+      color: #fff;
+      padding: 1.5rem 1rem;
+      text-align: center;
+    }
+
+    header img.banner {
+      max-width: 100%;
+      max-height: 160px;
+      border-radius: 10px;
+      margin-bottom: 0.75rem;
+      object-fit: cover;
+    }
+
+    header .header-content {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    header img.avatar {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      object-fit: cover;
+      background: #fff;
+    }
+
+    main {
+      max-width: 1040px;
+      margin: 1.5rem auto 2.5rem;
+      padding: 0 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      background: var(--surface);
+      padding: 0.85rem 1.1rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .save-indicator {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+
+    .badge.warn {
+      background: #fffbeb;
+      color: #92400e;
+      border-color: #fde68a;
+    }
+
+    .controls {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    button {
+      background-color: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 0.5rem 0.9rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-weight: 500;
+      transition: background-color 0.2s ease, opacity 0.2s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.secondary {
+      background-color: #6b7280;
+    }
+
+    button.secondary:hover:not(:disabled) {
+      background-color: #4b5563;
+    }
+
+    button.travel-btn {
+      background-color: var(--accent);
+    }
+
+    button.travel-btn:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .panel-header h2 {
+      font-size: 1.15rem;
+      color: var(--primary);
+    }
+
+    .help-text {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    /* Mapa de caminhos e vilas */
+    .map-container {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 8.2;
+      min-height: 310px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #d1d5db;
+      background: radial-gradient(circle at 20% 25%, #dcfce7 0%, #f0fdf4 45%, #e0f2fe 100%);
+      user-select: none;
+    }
+
+    .map-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .road-line {
+      fill: none;
+      stroke: var(--path-locked);
+      stroke-width: 6;
+      stroke-linecap: round;
+      stroke-dasharray: 10 8;
+      transition: stroke 0.3s ease;
+    }
+
+    .road-line.unlocked {
+      stroke: var(--path-unlocked);
+      stroke-dasharray: none;
+    }
+
+    .road-line.active-trail {
+      stroke: #15803d;
+      stroke-width: 7;
+      stroke-dasharray: none;
+    }
+
+    .node-btn {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: #ffffff;
+      color: var(--text);
+      border: 2px solid var(--primary);
+      border-radius: 999px;
+      padding: 0.35rem 0.7rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      z-index: 2;
+      white-space: nowrap;
+    }
+
+    .node-btn.current {
+      background: var(--primary);
+      color: #fff;
+      border-color: #14532d;
+      box-shadow: 0 0 0 4px rgba(45, 90, 39, 0.25);
+    }
+
+    .node-btn.locked {
+      background: #f3f4f6;
+      color: #6b7280;
+      border-color: #9ca3af;
+    }
+
+    .node-btn.completed-village::after {
+      content: "✓";
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #16a34a;
+      color: #fff;
+      font-size: 0.7rem;
+    }
+
+    .player-marker {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #dc2626;
+      border: 3px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 0.8rem;
+      font-weight: 700;
+      pointer-events: none;
+      transition: left 0.08s linear, top 0.08s linear;
+    }
+
+    .map-footer {
+      margin-top: 0.85rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      background: #f9fafb;
+      padding: 0.75rem 0.9rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .travel-log {
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: #374151;
+    }
+
+    /* Casas da vila atual */
+    .houses-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 0.9rem;
+    }
+
+    .house-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      background: #fafafa;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+
+    .house-card.helped {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+    }
+
+    .house-card h3 {
+      font-size: 1rem;
+      color: #111827;
+    }
+
+    .house-card p {
+      font-size: 0.85rem;
+      color: #4b5563;
+    }
+
+    .house-status {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .house-card.helped .house-status {
+      color: #15803d;
+    }
+
+    /* Cadastro / edição de vilas */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .card h3 {
+      font-size: 1.1rem;
+      color: var(--primary);
+    }
+
+    .card p.region {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .card label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .card input,
+    .card textarea {
+      width: 100%;
+      padding: 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+
+    .card textarea {
+      resize: vertical;
+      min-height: 70px;
+    }
+
+    footer {
+      text-align: center;
+      padding: 1.5rem 1rem 2.5rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <img id="bannerImg" class="banner" alt="Banner" style="display:none;" />
+    <div class="header-content">
+      <img id="odinImg" class="avatar" alt="Logo" />
+      <div>
+        <h1>Portal das Vilas</h1>
+        <p>Ajude todas as casas da vila para liberar os caminhos e viajar entre vilas</p>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="status-bar">
+      <div class="status-group">
+        <span id="saveStatus" class="save-indicator">Pronto (dados carregados)</span>
+        <span id="villageProgressBadge" class="badge warn">Casas ajudadas: 0/0</span>
+      </div>
+      <div class="controls">
+        <button type="button" id="addVillageBtn">+ Nova Vila</button>
+        <button type="button" id="resetBtn" class="secondary">Restaurar Padrão</button>
+      </div>
+    </div>
+
+    <section class="panel" aria-label="Mapa de caminhos">
+      <div class="panel-header">
+        <h2>Mapa de Caminhos &amp; Vilas</h2>
+        <span class="help-text">Dica: use WASD / Setas ou clique em uma vila conectada para caminhar pelo caminho.</span>
+      </div>
+
+      <div id="mapContainer" class="map-container">
+        <svg id="mapSvg" class="map-svg" viewBox="0 0 1000 512" preserveAspectRatio="none"></svg>
+        <div id="playerMarker" class="player-marker" title="Você">★</div>
+      </div>
+
+      <div class="map-footer">
+        <div id="travelLog" class="travel-log">Você está na vila inicial. Ajude todas as casas para abrir os caminhos!</div>
+        <div class="controls">
+          <button type="button" id="moveLeftBtn" class="secondary">← Caminhar</button>
+          <button type="button" id="moveRightBtn" class="travel-btn">Caminhar adiante →</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Casas da vila atual">
+      <div class="panel-header">
+        <h2 id="currentVillageTitle">Casas da Vila</h2>
+        <span id="pathUnlockStatus" class="help-text">Complete todas as casas para desbloquear os caminhos.</span>
+      </div>
+      <div id="housesGrid" class="houses-grid"></div>
+    </section>
+
+    <section class="panel" aria-label="Registro de vilas">
+      <div class="panel-header">
+        <h2>Cadastro e Notas das Vilas</h2>
+        <span class="help-text">Edições salvas automaticamente no navegador.</span>
+      </div>
+      <div id="villagesGrid" class="grid"></div>
+    </section>
+  </main>
+
+  <footer>
+    Dados salvos localmente via <code>localStorage</code>. Pronto para hospedar no GitHub Pages.
+  </footer>
+
+  <script>
+    // Substitua estas constantes pelas suas imagens em base64 originais, se desejar.
+    const ODIN_SRC = "data:image/svg+xml;utf8," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="48" fill="#e8f5e9" stroke="#2d5a27" stroke-width="4"/>
+        <path d="M50 20 L75 55 H60 V80 H40 V55 H25 Z" fill="#2d5a27"/>
+      </svg>`
+    );
+    const BANNER_SRC = "";
+
+    const STORAGE_KEY = "portal_das_vilas_v2";
+
+    // Posições percentuais no mapa (x: 0..100, y: 0..100)
+    const MAP_COORDS = [
+      { x: 12, y: 66 },
+      { x: 31, y: 32 },
+      { x: 50, y: 68 },
+      { x: 70, y: 34 },
+      { x: 88, y: 64 }
+    ];
+
+    function buildDefaultHouses(villageName, idx) {
+      const tasksByIndex = [
+        [
+          { titulo: "Casa do Pinhão", pedido: "Separar sacos de pinhão para o inverno." },
+          { titulo: "Casa do Apiário", pedido: "Conferir os potes de mel artesanal." },
+          { titulo: "Casa da Trilha", pedido: "Sinalizar a saída para a estrada." }
+        ],
+        [
+          { titulo: "Casa da Pedreira", pedido: "Organizar ferramentas de corte de pedra." },
+          { titulo: "Casa do Mirante", pedido: "Limpar a passagem do mirante sul." },
+          { titulo: "Casa da Fonte", pedido: "Verificar a calha de água limpa." }
+        ],
+        [
+          { titulo: "Casa da Feira", pedido: "Montar as barracas da praça do riacho." },
+          { titulo: "Casa da Ponte", pedido: "Reforçar tábuas da passarela." },
+          { titulo: "Casa do Moinho", pedido: "Reabastecer grãos no moinho d'água." }
+        ],
+        [
+          { titulo: "Casa da Lareira", pedido: "Empilhar lenha seca para a neblina." },
+          { titulo: "Casa do Observatório", pedido: "Anotar os ventos das terras altas." },
+          { titulo: "Casa da Oficina", pedido: "Afiar serras da carpintaria local." }
+        ],
+        [
+          { titulo: "Casa dos Cedros", pedido: "Podar galhos perto do pomar antigo." },
+          { titulo: "Casa da Travessia", pedido: "Inspecionar o telhado da ponte coberta." },
+          { titulo: "Casa do Vale", pedido: "Entregar encomendas nas redondezas." }
+        ]
+      ];
+
+      const base = tasksByIndex[idx % tasksByIndex.length] || [
+        { titulo: `Casa Central de ${villageName}`, pedido: "Ajudar os moradores locais." },
+        { titulo: "Casa do Pomar", pedido: "Colher frutas maduras." },
+        { titulo: "Casa da Estrada", pedido: "Preparar provisões para viagem." }
+      ];
+
+      return base.map((item, i) => ({
+        id: `casa-${idx}-${i}`,
+        titulo: item.titulo,
+        pedido: item.pedido,
+        ajudada: false
+      }));
+    }
+
+    const DEFAULT_VILLAGES = [
+      {
+        id: "vila-pinheiro-alto",
+        nome: "Vila Pinheiro Alto",
+        regiao: "Planalto Norte",
+        populacao: 1240,
+        notas: "Cercada por araucárias e conhecida pela produção artesanal de mel e pinhão."
+      },
+      {
+        id: "vila-pedra-verde",
+        nome: "Vila Pedra Verde",
+        regiao: "Vale do Sul",
+        populacao: 980,
+        notas: "Pequena vila mineradora com trilhas históricas e mirantes de pedra."
+      },
+      {
+        id: "vila-ribeirao-dourado",
+        nome: "Vila Ribeirão Dourado",
+        regiao: "Margem Leste",
+        populacao: 1520,
+        notas: "Cortada por um riacho de águas claras; famosa pelas feiras de fim de semana."
+      },
+      {
+        id: "vila-serra-branca",
+        nome: "Vila Serra Branca",
+        regiao: "Terras Altas",
+        populacao: 760,
+        notas: "Região de neblina matinal constante, clima frio e arquitetura de madeira."
+      },
+      {
+        id: "vila-vale-do-cedro",
+        nome: "Vila Vale do Cedro",
+        regiao: "Oeste Verdejante",
+        populacao: 1110,
+        notas: "Conhecida pelos carpinteiros locais, pontes cobertas e pomares antigos."
+      }
+    ].map((v, i) => ({
+      ...v,
+      casas: buildDefaultHouses(v.nome, i)
+    }));
+
+    document.getElementById("odinImg").src = ODIN_SRC;
+    if (BANNER_SRC) {
+      const bannerEl = document.getElementById("bannerImg");
+      bannerEl.src = BANNER_SRC;
+      bannerEl.style.display = "inline-block";
+    }
+
+    const grid = document.getElementById("villagesGrid");
+    const housesGrid = document.getElementById("housesGrid");
+    const mapContainer = document.getElementById("mapContainer");
+    const mapSvg = document.getElementById("mapSvg");
+    const playerMarker = document.getElementById("playerMarker");
+    const saveStatus = document.getElementById("saveStatus");
+    const villageProgressBadge = document.getElementById("villageProgressBadge");
+    const currentVillageTitle = document.getElementById("currentVillageTitle");
+    const pathUnlockStatus = document.getElementById("pathUnlockStatus");
+    const travelLog = document.getElementById("travelLog");
+    const addVillageBtn = document.getElementById("addVillageBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const moveLeftBtn = document.getElementById("moveLeftBtn");
+    const moveRightBtn = document.getElementById("moveRightBtn");
+
+    function normalizeVillages(list) {
+      return list.map((v, idx) => ({
+        id: v.id || `vila-${idx}`,
+        nome: v.nome || `Vila ${idx + 1}`,
+        regiao: v.regiao || "Região",
+        populacao: Number(v.populacao) || 0,
+        notas: v.notas || "",
+        casas: Array.isArray(v.casas) && v.casas.length > 0
+          ? v.casas.map((c, cIdx) => ({
+              id: c.id || `casa-${idx}-${cIdx}`,
+              titulo: c.titulo || `Casa ${cIdx + 1}`,
+              pedido: c.pedido || "Ajudar morador.",
+              ajudada: Boolean(c.ajudada)
+            }))
+          : buildDefaultHouses(v.nome || `Vila ${idx + 1}`, idx)
+      }));
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          return {
+            villages: structuredClone(DEFAULT_VILLAGES),
+            currentIndex: 0
+          };
+        }
+        const parsed = JSON.parse(raw);
+        const villages = Array.isArray(parsed.villages) && parsed.villages.length > 0
+          ? normalizeVillages(parsed.villages)
+          : structuredClone(DEFAULT_VILLAGES);
+        const currentIndex = Math.min(
+          Math.max(Number(parsed.currentIndex) || 0, 0),
+          villages.length - 1
+        );
+        return { villages, currentIndex };
+      } catch (e) {
+        return {
+          villages: structuredClone(DEFAULT_VILLAGES),
+          currentIndex: 0
+        };
+      }
+    }
+
+    let state = loadState();
+    let isWalking = false;
+    let playerPos = getCoordForIndex(state.currentIndex);
+
+    function getCoordForIndex(idx) {
+      if (MAP_COORDS[idx]) return { ...MAP_COORDS[idx] };
+      const spacingX = 76 / Math.max(state.villages.length - 1, 1);
+      const x = 12 + idx * spacingX;
+      const y = idx % 2 === 0 ? 64 : 36;
+      return { x, y };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        villages: state.villages,
+        currentIndex: state.currentIndex
+      }));
+      const now = new Date().toLocaleTimeString("pt-BR");
+      saveStatus.textContent = `Salvo automaticamente às ${now}`;
+    }
+
+    function isVillageCompleted(village) {
+      return village.casas.length > 0 && village.casas.every((c) => c.ajudada);
+    }
+
+    function canTravelBetween(fromIdx, toIdx) {
+      if (toIdx < 0 || toIdx >= state.villages.length || fromIdx === toIdx) return false;
+      // Permite andar livremente entre vilas já concluídas ou avançar da vila atual se ela estiver completa
+      if (isVillageCompleted(state.villages[fromIdx])) return true;
+      if (isVillageCompleted(state.villages[toIdx])) return true;
+      return false;
+    }
+
+    function setMarkerPosition(xPercent, yPercent) {
+      playerPos = { x: xPercent, y: yPercent };
+      playerMarker.style.left = `${xPercent}%`;
+      playerMarker.style.top = `${yPercent}%`;
+    }
+
+    function renderMap() {
+      // Remove botões antigos mantendo svg e marcador
+      mapContainer.querySelectorAll(".node-btn").forEach((el) => el.remove());
+      mapSvg.innerHTML = "";
+
+      const coords = state.villages.map((_, i) => getCoordForIndex(i));
+
+      for (let i = 0; i < coords.length - 1; i++) {
+        const a = coords[i];
+        const b = coords[i + 1];
+        const x1 = a.x * 10;
+        const y1 = a.y * 5.12;
+        const x2 = b.x * 10;
+        const y2 = b.y * 5.12;
+        const cx = (x1 + x2) / 2;
+        const cy = (y1 + y2) / 2 - 38;
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`);
+
+        const unlocked =
+          isVillageCompleted(state.villages[i]) || isVillageCompleted(state.villages[i + 1]);
+        const touchesCurrent =
+          state.currentIndex === i || state.currentIndex === i + 1;
+
+        path.classList.add("road-line");
+        if (unlocked) path.classList.add("unlocked");
+        if (unlocked && touchesCurrent) path.classList.add("active-trail");
+
+        mapSvg.appendChild(path);
+      }
+
+      state.villages.forEach((vila, idx) => {
+        const coord = coords[idx];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "node-btn";
+        btn.style.left = `${coord.x}%`;
+        btn.style.top = `${coord.y}%`;
+
+        const completed = isVillageCompleted(vila);
+        const reachable = canTravelBetween(state.currentIndex, idx);
+
+        if (idx === state.currentIndex) btn.classList.add("current");
+        if (completed) btn.classList.add("completed-village");
+        if (idx !== state.currentIndex && !reachable) btn.classList.add("locked");
+
+        btn.textContent = vila.nome;
+        btn.title = idx === state.currentIndex
+          ? "Você está aqui"
+          : reachable
+            ? `Caminhar até ${vila.nome}`
+            : `Ajude todas as casas de ${state.villages[state.currentIndex].nome} para abrir este caminho`;
+
+        btn.addEventListener("click", () => {
+          if (!isWalking && idx !== state.currentIndex) {
+            walkToVillage(idx);
+          }
+        });
+
+        mapContainer.appendChild(btn);
+      });
+
+      if (!isWalking) {
+        const currentCoord = coords[state.currentIndex];
+        setMarkerPosition(currentCoord.x, currentCoord.y);
+      }
+    }
+
+    function walkToVillage(targetIdx) {
+      if (isWalking) return;
+      if (!canTravelBetween(state.currentIndex, targetIdx)) {
+        const currentVila = state.villages[state.currentIndex];
+        travelLog.textContent = `Caminho bloqueado: ajude todas as casas de "${currentVila.nome}" primeiro!`;
+        return;
+      }
+
+      const startCoord = getCoordForIndex(state.currentIndex);
+      const endCoord = getCoordForIndex(targetIdx);
+      const targetVillage = state.villages[targetIdx];
+
+      isWalking = true;
+      updateNavigationButtons();
+      travelLog.textContent = `Caminhando pelo caminho até ${targetVillage.nome}...`;
+
+      const duration = 650;
+      const startTime = performance.now();
+
+      function step(now) {
+        const progress = Math.min((now - startTime) / duration, 1);
+        const ease = 1 - Math.pow(1 - progress, 2);
+        const curX = startCoord.x + (endCoord.x - startCoord.x) * ease;
+        const curY = startCoord.y + (endCoord.y - startCoord.y) * ease;
+        setMarkerPosition(curX, curY);
+
+        if (progress < 1) {
+          requestAnimationFrame(step);
+        } else {
+          state.currentIndex = targetIdx;
+          isWalking = false;
+          saveState();
+          renderAll();
+          travelLog.textContent = `Você chegou a ${targetVillage.nome}!`;
+        }
+      }
+
+      requestAnimationFrame(step);
+    }
+
+    function updateNavigationButtons() {
+      moveLeftBtn.disabled = isWalking || !canTravelBetween(state.currentIndex, state.currentIndex - 1);
+      moveRightBtn.disabled = isWalking || !canTravelBetween(state.currentIndex, state.currentIndex + 1);
+    }
+
+    function renderCurrentVillageHouses() {
+      const vila = state.villages[state.currentIndex];
+      const helpedCount = vila.casas.filter((c) => c.ajudada).length;
+      const totalCount = vila.casas.length;
+      const completed = isVillageCompleted(vila);
+
+      currentVillageTitle.textContent = `Casas de ${vila.nome}`;
+      villageProgressBadge.textContent = `Casas ajudadas: ${helpedCount}/${totalCount}`;
+      villageProgressBadge.className = completed ? "badge" : "badge warn";
+
+      if (completed) {
+        pathUnlockStatus.textContent = "Todas as casas ajudadas! Caminhos abertos para viajar entre vilas.";
+      } else {
+        pathUnlockStatus.textContent = `Ajude mais ${totalCount - helpedCount} casa(s) para liberar os caminhos.`;
+      }
+
+      housesGrid.innerHTML = "";
+      vila.casas.forEach((casa, cIdx) => {
+        const card = document.createElement("div");
+        card.className = `house-card ${casa.ajudada ? "helped" : ""}`;
+        card.innerHTML = `
+          <div>
+            <h3>${escapeHtml(casa.titulo)}</h3>
+            <p>${escapeHtml(casa.pedido)}</p>
+          </div>
+          <div>
+            <div class="house-status">${casa.ajudada ? "✓ Moradores ajudados" : "Aguardando ajuda"}</div>
+            <button type="button" data-house-index="${cIdx}" style="margin-top:0.45rem;width:100%;">
+              ${casa.ajudada ? "Desfazer ajuda" : "Ajudar casa"}
+            </button>
+          </div>
+        `;
+        housesGrid.appendChild(card);
+      });
+
+      updateNavigationButtons();
+    }
+
+    function renderVillagesForm() {
+      grid.innerHTML = "";
+      state.villages.forEach((vila, index) => {
+        const card = document.createElement("article");
+        card.className = "card";
+        card.innerHTML = `
+          <div>
+            <h3>${escapeHtml(vila.nome)}</h3>
+            <p class="region">${escapeHtml(vila.regiao)}</p>
+          </div>
+          <div>
+            <label>Nome</label>
+            <input type="text" value="${escapeAttr(vila.nome)}" data-index="${index}" data-field="nome" />
+          </div>
+          <div>
+            <label>Região</label>
+            <input type="text" value="${escapeAttr(vila.regiao)}" data-index="${index}" data-field="regiao" />
+          </div>
+          <div>
+            <label>População</label>
+            <input type="number" value="${Number(vila.populacao) || 0}" data-index="${index}" data-field="populacao" />
+          </div>
+          <div>
+            <label>Anotações</label>
+            <textarea data-index="${index}" data-field="notas">${escapeHtml(vila.notas)}</textarea>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderAll() {
+      renderMap();
+      renderCurrentVillageHouses();
+      renderVillagesForm();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/"/g, "&quot;");
+    }
+
+    housesGrid.addEventListener("click", (event) => {
+      const btn = event.target.closest("button[data-house-index]");
+      if (!btn) return;
+      const cIdx = Number(btn.dataset.houseIndex);
+      const vila = state.villages[state.currentIndex];
+      if (!vila || !vila.casas[cIdx]) return;
+
+      vila.casas[cIdx].ajudada = !vila.casas[cIdx].ajudada;
+      saveState();
+      renderMap();
+      renderCurrentVillageHouses();
+
+      if (isVillageCompleted(vila)) {
+        travelLog.textContent = `Todas as casas de ${vila.nome} foram ajudadas! Agora você pode caminhar pelos caminhos para outras vilas.`;
+      }
+    });
+
+    grid.addEventListener("input", (event) => {
+      const target = event.target;
+      const index = target.dataset.index;
+      const field = target.dataset.field;
+      if (index === undefined || !field) return;
+
+      state.villages[index][field] = field === "populacao" ? Number(target.value) : target.value;
+      saveState();
+
+      const card = target.closest(".card");
+      if (card && field === "nome") {
+        card.querySelector("h3").textContent = target.value;
+        renderMap();
+        if (Number(index) === state.currentIndex) {
+          currentVillageTitle.textContent = `Casas de ${target.value}`;
+        }
+      }
+      if (card && field === "regiao") {
+        card.querySelector("p.region").textContent = target.value;
+      }
+    });
+
+    addVillageBtn.addEventListener("click", () => {
+      const newIdx = state.villages.length;
+      const nome = "Nova Vila";
+      state.villages.push({
+        id: "vila-" + Date.now(),
+        nome,
+        regiao: "Região a definir",
+        populacao: 0,
+        notas: "",
+        casas: buildDefaultHouses(nome, newIdx)
+      });
+      saveState();
+      renderAll();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      state.villages = structuredClone(DEFAULT_VILLAGES);
+      state.currentIndex = 0;
+      isWalking = false;
+      saveState();
+      renderAll();
+      travelLog.textContent = "Progresso restaurado para o início da jornada.";
+    });
+
+    moveLeftBtn.addEventListener("click", () => {
+      walkToVillage(state.currentIndex - 1);
+    });
+
+    moveRightBtn.addEventListener("click", () => {
+      walkToVillage(state.currentIndex + 1);
+    });
+
+    window.addEventListener("keydown", (event) => {
+      if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+      if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") {
+        walkToVillage(state.currentIndex + 1);
+      } else if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") {
+        walkToVillage(state.currentIndex - 1);
+      }
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
